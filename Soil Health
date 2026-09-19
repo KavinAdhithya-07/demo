@@ -1,0 +1,155 @@
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+#include <DHT.h>
+
+// ---------- OLED ----------
+#define SCREEN_WIDTH 128
+#define SCREEN_HEIGHT 64
+#define OLED_RESET -1
+
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
+
+// ---------- DHT11 ----------
+#define DHTPIN 2
+#define DHTTYPE DHT11
+DHT dht(DHTPIN, DHTTYPE);
+
+// ---------- Soil Moisture ----------
+#define SOIL_PIN A0
+
+// ---------- Conductivity ----------
+#define EC_EXCITE_PIN 7
+#define EC_SENSE_PIN A1
+
+int readEC()
+{
+  digitalWrite(EC_EXCITE_PIN, HIGH);
+  delay(20);
+
+  int value = analogRead(EC_SENSE_PIN);
+
+  digitalWrite(EC_EXCITE_PIN, LOW);
+
+  return value;
+}
+
+void setup()
+{
+  Serial.begin(9600);
+
+  dht.begin();
+
+  pinMode(EC_EXCITE_PIN, OUTPUT);
+  digitalWrite(EC_EXCITE_PIN, LOW);
+
+  if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C))
+  {
+    while (1);
+  }
+
+  display.clearDisplay();
+  display.setTextSize(2);
+  display.setTextColor(SSD1306_WHITE);
+  display.setCursor(10,20);
+  display.println("STARTING");
+  display.display();
+
+  delay(2000);
+}
+
+void loop()
+{
+  float temperature = dht.readTemperature();
+  float humidity = dht.readHumidity();
+
+  int soilRaw = analogRead(SOIL_PIN);
+  int ecRaw = readEC();
+
+  if (isnan(temperature) || isnan(humidity))
+  {
+    display.clearDisplay();
+    display.setTextSize(2);
+    display.setCursor(10,20);
+    display.println("DHT ERROR");
+    display.display();
+    delay(1000);
+    return;
+  }
+
+  // =========================
+  // TEMPERATURE
+  // =========================
+  display.clearDisplay();
+  display.setTextSize(2);
+  display.setCursor(25,0);
+  display.println("TEMP");
+
+  display.setTextSize(3);
+  display.setCursor(0,30);
+  display.print(temperature,1);
+  display.print("C");
+
+  display.display();
+  delay(3000);
+
+  // =========================
+  // HUMIDITY
+  // =========================
+  display.clearDisplay();
+  display.setTextSize(2);
+  display.setCursor(5,0);
+  display.println("HUMIDITY");
+
+  display.setTextSize(3);
+  display.setCursor(0,30);
+  display.print(humidity,0);
+  display.print("%");
+
+  display.display();
+  delay(3000);
+
+  // =========================
+  // SOIL
+  // =========================
+  display.clearDisplay();
+  display.setTextSize(2);
+  display.setCursor(25,0);
+  display.println("SOIL");
+
+  display.setTextSize(3);
+  display.setCursor(0,30);
+  display.print(soilRaw);
+
+  display.display();
+  delay(3000);
+
+  // =========================
+  // CONDUCTIVITY
+  // =========================
+  display.clearDisplay();
+  display.setTextSize(2);
+  display.setCursor(5,0);
+  display.println("EC VALUE");
+
+  display.setTextSize(3);
+  display.setCursor(0,30);
+  display.print(ecRaw);
+
+  display.display();
+  delay(3000);
+
+  // =========================
+  // SERIAL TO ESP32
+  // =========================
+  Serial.print(temperature,1);
+  Serial.print(",");
+
+  Serial.print(humidity,1);
+  Serial.print(",");
+
+  Serial.print(soilRaw);
+  Serial.print(",");
+
+  Serial.println(ecRaw);
+}
